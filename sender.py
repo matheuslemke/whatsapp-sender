@@ -10,6 +10,7 @@ import sys
 import platform
 import os
 from pathlib import Path
+import pyautogui
 
 class WhatsAppSender:
     def __init__(self):
@@ -19,6 +20,15 @@ class WhatsAppSender:
             filename='whatsapp_sender.log'
         )
         self.logger = logging.getLogger(__name__)
+        
+        # Check if pyautogui is available
+        try:
+            import pyautogui
+            self.pyautogui_available = True
+        except ImportError:
+            self.pyautogui_available = False
+            print("Warning: pyautogui not installed. Install it with: pip install pyautogui")
+            print("This will help with automatic send button clicking.")
         
     def check_environment(self) -> None:
         if platform.system() == 'Darwin':
@@ -60,6 +70,39 @@ class WhatsAppSender:
             raise FileNotFoundError(f"Image not found: {image_path}")
         return str(path.absolute())
 
+    def click_send_button(self):
+        """
+        Manually click the send button in WhatsApp Web
+        """
+        if not self.pyautogui_available:
+            print("Please manually click the send button in WhatsApp Web")
+            print("Waiting 10 seconds for manual action...")
+            time.sleep(10)
+            return
+            
+        try:
+            # Wait a bit for WhatsApp Web to load
+            time.sleep(5)
+            
+            # Simple approach: just press Enter key
+            pyautogui.press('enter')
+            print("✓ Enter key pressed to send message")
+            
+            # Alternative: try to find send button by image (less reliable)
+            # send_button = pyautogui.locateOnScreen('send_button.png', confidence=0.8)
+            # if send_button:
+            #     pyautogui.click(send_button)
+            #     print("✓ Send button clicked manually")
+            # else:
+            #     pyautogui.press('enter')
+            #     print("✓ Enter key pressed as fallback")
+                
+        except Exception as e:
+            print(f"Warning: Could not send message automatically: {e}")
+            print("Please manually click the send button in WhatsApp Web")
+            print("Waiting 10 seconds for manual action...")
+            time.sleep(10)
+
     def send_message(
         self,
         phone: str,
@@ -77,21 +120,43 @@ class WhatsAppSender:
                 # Validate and get absolute path of image
                 image_path = self.validate_image_path(image_path)
                 
+                print(f"Opening WhatsApp Web for {phone}...")
+                
                 # Send image with caption
                 pywhatkit.sendwhats_image(
                     phone,
                     image_path,
                     caption or message,
-                    wait_time=20
+                    wait_time=30,  # Increased wait time
+                    tab_close=False,  # Don't close tab automatically
+                    close_time=3  # Wait 3 seconds before closing
                 )
+                
+                # Manually click send button
+                self.click_send_button()
+                
+                # Wait a bit more and then close tab
+                time.sleep(5)
+                pyautogui.hotkey('ctrl', 'w')  # Close tab
+                
             else:
                 # Send text message only
                 pywhatkit.sendwhatmsg(
                     phone,
                     message,
                     current_time.hour,
-                    current_time.minute + 1
+                    current_time.minute + 1,
+                    wait_time=30,  # Increased wait time
+                    tab_close=False,  # Don't close tab automatically
+                    close_time=3  # Wait 3 seconds before closing
                 )
+                
+                # Manually click send button
+                self.click_send_button()
+                
+                # Wait a bit more and then close tab
+                time.sleep(5)
+                pyautogui.hotkey('ctrl', 'w')  # Close tab
             
             return True
             
@@ -170,25 +235,26 @@ def main():
         print(f"✓ Loaded {len(recipients)} recipients")
         
         # Example with image
-        message = """Hello {name}!
-        Check out this image!"""
+        message = """Olá {name}!
+        Convite de casamento!"""
         
-        image_path = "image.jpg"  # Replace with your image path
-        caption = """🌿Nosso Chá de Panela está chegando🌿
+        image_path = "invitation.jpg"  # Replace with your image path
+        caption = """Com muita alegria, convidamos você para celebrar conosco esse momento tão especial!
 
-*Confirme sua presença pelo site até 20/02:* https://bit.ly/cm-chadepanela
+Dia 20 de setembro de 2025, às 16h, no Clube de Tiro da Colônia Cachoeira - Entre Rios, Guarapuava/PR.
+Após a cerimônia, seguiremos juntos para o jantar de recepção no Jugendcenter, também em Entre Rios.
 
-🎁 Lista de Presentes:
-• Online: https://bit.ly/cm-listahavan
-• Disponível em qualquer Havan (use o código da imagem).
-• Traga o presente fisicamente para as brincadeiras!
+📍Localização da cerimônia: bit.ly/cinthiamatheus-cerimonia
+📍Localização do jantar: bit.ly/cinthiamatheus-jantar
 
-🌳 O que levar:
-• Toalha de piquenique ou cadeira de praia.
+Sua confirmação é essencial para que possamos organizar tudo com carinho e cuidado.
+Por isso, pedimos que confirme sua presença até no máximo dia 10 de agosto pelo link abaixo:
+👉 Confirme sua presença aqui: bit.ly/cinthiamatheus-rsvp
 
-Te esperamos! 🧡
+Se desejar nos presentear, disponibilizamos uma lista de presentes exclusivamente virtual, que pode ser acessada pelo site:
+🎁 Lista de presentes: bit.ly/cinthiamatheus-presentes
 
-Cinthia & Matheus"""
+Esperamos por você!"""
         
         print("\nStarting to send messages...")
         sender.schedule_messages(

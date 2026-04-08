@@ -1,0 +1,5 @@
+pywhatkit==5.4
+pandas==2.0.3
+pyautogui==0.9.54
+Pillow==10.0.0
+opencv-python==4.8.0.76 
